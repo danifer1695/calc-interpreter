@@ -5,6 +5,17 @@
 #include<iostream>
 #include<string>
 #include<vector>
+#include<cstring>
+
+//Global vars
+bool DEBUGGING = false;
+
+//visualize what the lexer does
+void verbose(const std::vector<Token>& tokens)
+{
+    for (const auto t: tokens)
+        std::cout << "[" << t.text << "] column " << t.column << std::endl;
+}
 
 //Returns the column of the character that's causing a SyntaxError
 std::size_t errorColumn(const std::string& source)
@@ -35,6 +46,8 @@ std::string errorMessage(const std::string& source)
 void testEmptyInput()
 {
     const std::vector<Token> tokens = tokenize("");
+    if(DEBUGGING) verbose(tokens);
+
     assert(tokens.size() == 1);
     assert(tokens[0].type == TokenType::End);
     assert(tokens[0].text == "");
@@ -44,6 +57,8 @@ void testEmptyInput()
 
 void testNumbers() {
     const std::vector<Token> tokens = tokenize("42 3.25 007");
+    if(DEBUGGING) verbose(tokens);
+
     assert(tokens.size() ==4);
     assert(tokens[0].type == TokenType::Number);
     assert(tokens[0].text == "42");
@@ -55,6 +70,8 @@ void testNumbers() {
 
 void testIdentifiers() {
     const std::vector<Token> tokens = tokenize("x totel_2 _tmp 2x");
+    if(DEBUGGING) verbose(tokens);
+
     assert(tokens.size() == 6);
     assert(tokens[0].type == TokenType::Identifier);
     assert(tokens[0].text == "x");
@@ -67,6 +84,8 @@ void testIdentifiers() {
 
 void testSymbols() {
     const std::vector<Token> tokens = tokenize("+-*/=()");
+    if(DEBUGGING) verbose(tokens);
+
     const std::vector<TokenType> expected = {
         TokenType::Plus,
         TokenType::Minus,
@@ -93,6 +112,8 @@ void testRunningExample()
 void testColumns()
 {
     const std::vector<Token> tokens = tokenize("ab + 10");
+    if(DEBUGGING) verbose(tokens);
+
     assert(tokens[0].column == 1);
     assert(tokens[1].column == 4);
     assert(tokens[2].column == 6);
@@ -115,8 +136,17 @@ void testErrors()
         == "Syntax error at column 1: lexer::tokenize: number out of range");
 }
 
-int main()
+int main(int argc, char* args[])
 {
+    //CL FLAGS
+    //---------------------------------------------------------
+    //"-v": verbose
+    if(argc > 1){
+        //returns 0 if equal
+        if(!std::strcmp(args[1], "-v")) DEBUGGING = true;
+    } 
+    
+    //---------------------------------------------------------
     testEmptyInput();
     testNumbers();
     testIdentifiers();
