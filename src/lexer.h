@@ -8,6 +8,7 @@
 //We have to make sure chars are not negative in value - on Mac sometimes they are
 #define SAFE_ISDIGIT(x) std::isdigit(static_cast<unsigned char>(x))
 #define SAFE_ISALPHA(x) std::isalpha(static_cast<unsigned char>(x))
+#define SAFE_ISSPACE(x) std::isspace(static_cast<unsigned char>(x))
 
 enum class TokenType
 {
@@ -40,6 +41,7 @@ public:
 // any token.
 std::vector<Token> tokenize(const std::string& source)
 {
+
     //Token vector to return
     std::vector<Token> tokens;
     //Cursor position
@@ -50,7 +52,7 @@ std::vector<Token> tokenize(const std::string& source)
     {
         const char c = source[pos];
         //CASE: white space - advance
-        if(c == ' ') pos++;
+        if(SAFE_ISSPACE(c)) pos++;
 
         //CASE: number - continue advancing until number is over,
         //save all as single token
@@ -66,19 +68,21 @@ std::vector<Token> tokenize(const std::string& source)
             {
                 //If next character was a period, advance and continue
                 if(source[pos] == '.') {
+                    //Move the cursor
+                    pos++; 
+
                     //token cannot have more than one period, exit if
                     //one had already been found
                     if(periodFound == true) {
-                        throw SyntaxError("lexer::tokenize::A token cannot contain multiple periods", pos);
+                        throw SyntaxError("lexer::tokenize: A token cannot contain multiple periods", pos);
                     }
                     
                     //State that a period has been found
                     periodFound = true;
-                    pos++; 
                     
                     //check incoming character is a digit
                     if(!SAFE_ISDIGIT(source[pos]))
-                        throw SyntaxError("lexer::tokenize::A period must be followed by a digit", pos);
+                        throw SyntaxError("lexer::tokenize: A period must be followed by a digit", pos);
                     
                     //continue scanning token (restart loop)
                     continue;
@@ -93,12 +97,23 @@ std::vector<Token> tokenize(const std::string& source)
 
             //add the chars between "start" and "pos" as a token
             std::string token = source.substr(start, pos - start);
-            tokens.push_back({
-                TokenType::Number,
-                token,
-                std::stod(token),   //convert to double, throws std::out_of_range if invalid
-                pos
-            });
+
+            try{
+                //convert to double, throws std::out_of_range if invalid
+                double token_d = std::stod(token);
+                
+                //Size check: make sure it is not larger than what's allowed for a double
+                tokens.push_back({
+                    TokenType::Number,
+                    token,
+                    token_d,   
+                    pos
+                });
+
+            } catch(const std::out_of_range& e){
+                //start + 1 to give us the 1-based position of the start of the token
+                throw SyntaxError("lexer::tokenize: number out of range", start + 1);
+            }
         }
 
         //CASE: identifiers - a var name, starts with a letter or an underscore
@@ -131,64 +146,65 @@ std::vector<Token> tokenize(const std::string& source)
         else if(c == '+'){
             tokens.push_back({
                 TokenType::Plus,
-                std::to_string(c),
+                std::string(1, c),
                 0.0,
-                pos
+                ++pos
             });
         }
         else if(c == '-'){
             tokens.push_back({
                 TokenType::Minus,
-                std::to_string(c),
+                std::string(1, c),
                 0.0,
-                pos
+                ++pos
             });
         }
         else if(c == '*'){
             tokens.push_back({
                 TokenType::Star,
-                std::to_string(c),
+                std::string(1, c),
                 0.0,
-                pos
+                ++pos
             });
         }
         else if(c == '/'){
             tokens.push_back({
                 TokenType::Slash,
-                std::to_string(c),
+                std::string(1, c),
                 0.0,
-                pos
+                ++pos
             });
         }
         else if(c == '='){
             tokens.push_back({
                 TokenType::Equals,
-                std::to_string(c),
+                std::string(1, c),
                 0.0,
-                pos
+                ++pos
             });
         }
         else if(c == '('){
             tokens.push_back({
                 TokenType::LeftParen,
-                std::to_string(c),
+                std::string(1, c),
                 0.0,
-                pos
+                ++pos
             });
         }
         else if(c == ')'){
             tokens.push_back({
                 TokenType::RightParen,
-                std::to_string(c),
+                std::string(1, c),
                 0.0,
-                pos
+                ++pos
             });
         }
 
         //CASE: none of the above - throw exception
         else
         {
-            SyntaxError("lexer::tokenize::unexpected character " + std::to_string(c), pos);
+            pos++;
+            throw SyntaxError("lexer::tokenize: unexpected character '" + std::string(1, c) + "'", pos);
         }
     }
 
@@ -197,7 +213,7 @@ std::vector<Token> tokenize(const std::string& source)
         TokenType::End,
         "",
         0.0,
-        pos
+        ++pos
     });
 
     return tokens;
